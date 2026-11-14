@@ -1,11 +1,11 @@
-﻿#include "common.h"
+﻿#include <wtypes.h>
+#include "common.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 
-#define START 15
-#define GAIN 5
+enum Cell { EMPTY, PLAYER, WALL, GOLD, CELL_COUNT };
 
 #define _ EMPTY
 #define P PLAYER
@@ -13,16 +13,16 @@
 #define G GOLD
 
 int map[N][M] = {
-    {_, _, _, _, _,   _, _, _, _, _,   _, _, _, _, _},
-    {_, P, _, _, _,   _, _, _, _, G,   _, _, _, _, _},
-    {_, _, _, _, _,   _, _, _, _, G,   _, _, _, _, _},
-    {_, _, _, G, G,   G, G, _, _, _,   G, G, _, _, _},
-    {_, _, _, _, _,   _, G, _, _, _,   G, G, _, _, _},
-    {_, _, _, _, _,   _, G, G, G, _,   _, _, _, _, _},
-    {_, _, _, _, _,   _, _, _, G, _,   W, _, _, W, _},
-    {_, _, _, _, _,   _, _, W, _, _,   W, _, _, W, _},
-    {_, _, _, _, _,   _, W, W, W, W,   W, W, W, W, _},
-    {_, _, _, _, _,   _, _, _, _, _,   _, _, _, _, _}
+	{_, _, _, _, _,   _, _, _, _, _,   _, _, _, _, _},
+	{_, P, _, _, _,   _, _, _, _, G,   _, _, _, _, _},
+	{_, _, _, _, _,   _, _, _, _, G,   _, _, _, _, _},
+	{_, _, _, G, G,   G, G, _, _, _,   G, G, _, _, _},
+	{_, _, _, _, _,   _, G, _, _, _,   G, G, _, _, _},
+	{_, _, _, _, _,   _, G, G, G, _,   _, _, _, _, _},
+	{_, _, _, _, _,   _, _, _, G, _,   W, _, _, W, _},
+	{_, _, _, _, _,   _, _, W, _, _,   W, _, _, W, _},
+	{_, _, _, _, _,   _, W, W, W, W,   W, W, W, W, _},
+	{_, _, _, _, _,   _, _, _, _, _,   _, _, _, _, _}
 };
 
 #undef _
@@ -33,323 +33,369 @@ int map[N][M] = {
 int steps = 0;
 int gold = 0;
 int actions = 0;
-int energy = START;
-WCHAR gameMessage[160] = L"Стрелки — движение. Синий — игрок, чёрный — стена, жёлтый — золото.";
 
-static int playerPosition(int* row, int* col) {
-    for (int i = 0; i < N; i++)
-        for (int j = 0; j < M; j++)
-            if (map[i][j] == PLAYER) {
-                *row = i;
-                *col = j;
-                return 1;
-            }
-    return 0;
+#define START 15 // начальная энергия
+#define GAIN 5 // топливо от одного золота
+
+int energy = 0;
+
+// Пояснения о препятствиях и действиях игрока.
+WCHAR gameMessage[160] = L"Стрелки - движение. Синий - игрок, чёрный - стена, жёлтый - золото.";
+
+void save() {
+	char dir[260];
+	size_t len = 0;
+	if (getenv_s(&len, dir, sizeof(dir), "TEMP") != 0 || len == 0)
+		return;
+
+	char path[300];
+	sprintf_s(path, sizeof(path), "%s\\game.bin", dir);
+
+	FILE* f = NULL;
+	if (fopen_s(&f, path, "wb") != 0 || f == NULL)
+		return;
+
+	fwrite(&actions, sizeof(actions), 1, f);
+	fwrite(&steps, sizeof(steps), 1, f);
+	fwrite(&gold, sizeof(gold), 1, f);
+	fwrite(map, sizeof(map), 1, f);
+
+	fclose(f);
 }
 
-static int savePath(char* path, size_t size) {
-    char directory[1024];
-    size_t length = 0;
-    if (getenv_s(&length, directory, sizeof(directory), "TEMP") != 0 || length == 0)
-        return 0;
-    return sprintf_s(path, size, "%s\\game.bin", directory) > 0;
-}
+void load() {
+    char dir[260];
+    size_t len = 0;
+    if (getenv_s(&len, dir, sizeof(dir), "TEMP") != 0 || len == 0)
+        return;
 
-typedef struct GameSave {
-    int actions;
-    int steps;
-    int gold;
-    int map[N][M];
-} GameSave;
+    char path[300];
+    sprintf_s(path, sizeof(path), "%s\\game.bin", dir);
 
-static int validSave(const GameSave* state) {
-    if (state->actions < 0 || state->steps < 0 || state->gold < 0 ||
-        state->steps > state->actions || state->gold > state->steps)
-        return 0;
+    FILE* f = NULL;
+    if (fopen_s(&f, path, "rb") != 0 || f == NULL) {
+        wcscpy_s(gameMessage, _countof(gameMessage), L"Файл сохранения не найден.");
+        return;
+    }
+
+    int new_actions, new_steps, new_gold;
+    int new_map[N][M];
+    int ok = fread(&new_actions, sizeof(new_actions), 1, f) == 1
+        && fread(&new_steps, sizeof(new_steps), 1, f) == 1
+        && fread(&new_gold, sizeof(new_gold), 1, f) == 1
+        && fread(new_map, sizeof(new_map), 1, f) == 1;
+    if (ok && fgetc(f) != EOF)
+        ok = 0;
+    fclose(f);
+
+    if (ok && (new_actions < 0 || new_steps < 0 || new_gold < 0 ||
+        new_steps > new_actions || new_gold > new_steps))
+        ok = 0;
 
     int players = 0;
-    for (int i = 0; i < N; i++)
-        for (int j = 0; j < M; j++) {
-            if (state->map[i][j] < EMPTY || state->map[i][j] >= CELL_COUNT)
-                return 0;
-            if (state->map[i][j] == PLAYER)
-                players++;
+    if (ok) {
+        for (int i = 0; i < N; i++) {
+            for (int j = 0; j < M; j++) {
+                if (new_map[i][j] < EMPTY || new_map[i][j] >= CELL_COUNT)
+                    ok = 0;
+                if (new_map[i][j] == PLAYER)
+                    players++;
+            }
         }
-    return players == 1;
-}
+        if (players != 1)
+            ok = 0;
+    }
 
-int save(void) {
-    char path[1100];
-    if (!savePath(path, sizeof(path))) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Не удалось определить путь к сохранению.");
-        return 0;
+    if (!ok) {
+        wcscpy_s(gameMessage, _countof(gameMessage),
+            L"Сохранение повреждено. Игровое поле не изменено.");
+        return;
     }
-    FILE* file = NULL;
-    if (fopen_s(&file, path, "wb") != 0 || file == NULL) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Не удалось открыть файл сохранения.");
-        return 0;
-    }
-    GameSave state = { 0 };
-    state.actions = actions;
-    state.steps = steps;
-    state.gold = gold;
-    memcpy(state.map, map, sizeof(map));
-    int ok = fwrite(&state, sizeof(state), 1, file) == 1;
-    if (fclose(file) != 0)
-        ok = 0;
-    wcscpy_s(gameMessage, _countof(gameMessage),
-        ok ? L"Игра сохранена в папке TEMP (game.bin)." : L"Ошибка записи сохранения.");
-    return ok;
-}
 
-int load(void) {
-    char path[1100];
-    if (!savePath(path, sizeof(path))) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Не удалось определить путь к сохранению.");
-        return 0;
-    }
-    FILE* file = NULL;
-    if (fopen_s(&file, path, "rb") != 0 || file == NULL) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Сохранение не найдено.");
-        return 0;
-    }
-    GameSave state;
-    int ok = fread(&state, sizeof(state), 1, file) == 1;
-    if (ok && fgetc(file) != EOF)
-        ok = 0;
-    fclose(file);
-    if (!ok || !validSave(&state)) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Файл сохранения повреждён. Состояние не изменено.");
-        return 0;
-    }
-    actions = state.actions;
-    steps = state.steps;
-    gold = state.gold;
-    memcpy(map, state.map, sizeof(map));
+    actions = new_actions;
+    steps = new_steps;
+    gold = new_gold;
+    memcpy(map, new_map, sizeof(map));
     calculateEnergy();
-    wcscpy_s(gameMessage, _countof(gameMessage), L"Игра загружена.");
-    return 1;
+    wcscpy_s(gameMessage, _countof(gameMessage), L"Игра успешно загружена.");
 }
 
-void calculateEnergy(void) {
-    energy = START - actions + gold * GAIN;
+void calculateEnergy() {
+	energy = START - actions + gold * GAIN;
 }
 
 void drawMap(HDC hdc) {
-    HBRUSH brushes[CELL_COUNT] = {
-        CreateSolidBrush(RGB(200, 200, 200)),
-        CreateSolidBrush(RGB(0, 0, 255)),
-        CreateSolidBrush(RGB(0, 0, 0)),
-        CreateSolidBrush(RGB(255, 215, 0))
-    };
+	// кисть для каждого типа клетки; индекс = значение enum Cell,
+	// поэтому порядок строк ниже не важен
+	HBRUSH brush[CELL_COUNT] = {
+		[EMPTY] = CreateSolidBrush(RGB(200, 200, 200)), // серый
+		[PLAYER] = CreateSolidBrush(RGB(0, 0, 255)),     // синий
+		[WALL] = CreateSolidBrush(RGB(0, 0, 0)),       // черный
+		[GOLD] = CreateSolidBrush(RGB(255, 255, 0)),   // желтый
+	};
 
-    for (int i = 0; i < N; i++)
-        for (int j = 0; j < M; j++) {
-            RECT cell = { j * WIDTH, i * HEIGHT, (j + 1) * WIDTH, (i + 1) * HEIGHT };
-            int type = map[i][j];
-            FillRect(hdc, &cell, brushes[type]);
-            FrameRect(hdc, &cell, (HBRUSH)GetStockObject(GRAY_BRUSH));
-        }
+	int i, j;
 
-    for (int i = 0; i < CELL_COUNT; i++)
-        DeleteObject(brushes[i]);
-}
+	for (i = 0; i < N; i++) {
+		for (j = 0; j < M; j++) {
 
-static void drawLabel(HDC hdc, int x, int y, const WCHAR* label) {
-    TextOutW(hdc, x, y, label, (int)wcslen(label));
+			int x1 = j * WIDTH;
+			int x2 = (j + 1) * WIDTH;
+			int y1 = i * HEIGHT;
+			int y2 = (i + 1) * HEIGHT;
+
+			RECT r = { x1, y1, x2, y2 };
+			FillRect(hdc, &r, brush[map[i][j]]);
+		}
+	}
+
+	// Все кисти удаляем!!!
+	for (i = 0; i < CELL_COUNT; i++)
+		DeleteObject(brush[i]);
 }
 
 void drawStats(HDC hdc) {
-    // Явно выбираем Unicode-шрифт с поддержкой кириллицы.
-    HFONT font = CreateFontW(
-        -18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, RUSSIAN_CHARSET,
-        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-        DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-    HGDIOBJ oldFont = font ? SelectObject(hdc, font) : NULL;
-    int oldBkMode = SetBkMode(hdc, TRANSPARENT);
-
     WCHAR stats[160];
     swprintf_s(stats, _countof(stats),
         L"Шаги: %d    Энергия: %d    Золото: %d    Действия: %d",
         steps, energy, gold, actions);
+    TextOutW(hdc, 12, N * HEIGHT + 12, stats, (int)wcslen(stats));
+    TextOutW(hdc, 12, N * HEIGHT + 40, gameMessage, (int)wcslen(gameMessage));
 
-    drawLabel(hdc, 12, N * HEIGHT + 12, stats);
-    drawLabel(hdc, 12, N * HEIGHT + 40, gameMessage);
-
-    // Постоянная подсказка в окне: игрок видит назначение каждой клавиши.
-    drawLabel(hdc, 12, N * HEIGHT + 72, L"УПРАВЛЕНИЕ");
-    drawLabel(hdc, 12, N * HEIGHT + 100, L"Стрелки — перемещение по полю");
-    drawLabel(hdc, 12, N * HEIGHT + 125, L"L — поставить стену слева");
-    drawLabel(hdc, 12, N * HEIGHT + 150, L"R — создать золото справа (от 10 энергии)");
-    drawLabel(hdc, 12, N * HEIGHT + 175, L"U / D — разрушить стену сверху / снизу");
-    drawLabel(hdc, 12, N * HEIGHT + 200, L"Y — сохранить игру");
-
-    drawLabel(hdc, 475, N * HEIGHT + 100, L"Z — разрушить все стены справа в строке");
-    drawLabel(hdc, 475, N * HEIGHT + 125, L"A — разрушить соседние стены");
-    drawLabel(hdc, 475, N * HEIGHT + 150, L"O — разрушить стены в радиусе 2 клеток");
-    drawLabel(hdc, 475, N * HEIGHT + 175, L"M — превратить смежные стены в золото");
-    drawLabel(hdc, 475, N * HEIGHT + 200, L"H — загрузить игру");
-
-    drawLabel(hdc, 12, N * HEIGHT + 236,
-        L"Цвета: синий — игрок, чёрный — стена, жёлтый — золото, серый — свободная клетка.");
-    drawLabel(hdc, 12, N * HEIGHT + 262,
-        L"Попытка действия тратит 1 энергию. Подобранное золото даёт +5 энергии.");
-
-    SetBkMode(hdc, oldBkMode);
-    if (font) {
-        SelectObject(hdc, oldFont);
-        DeleteObject(font);
+    // Для подсказок используется шрифт, уже выбранный в контексте рисования.
+    const WCHAR* left[] = {
+        L"Стрелки - перемещение",
+        L"L - поставить стену слева",
+        L"R - создать золото справа (нужно 10 энергии)",
+        L"U / D - убрать стену сверху / снизу",
+        L"Y - сохранить игру"
+    };
+    const WCHAR* right[] = {
+        L"Z - убрать все стены справа в строке",
+        L"A - убрать соседние стены",
+        L"O - убрать стены в радиусе 2 клеток",
+        L"M - превратить соседние стены в золото",
+        L"H - загрузить игру"
+    };
+    const WCHAR* title = L"УПРАВЛЕНИЕ";
+    TextOutW(hdc, 12, N * HEIGHT + 72, title, (int)wcslen(title));
+    for (int k = 0; k < 5; k++) {
+        TextOutW(hdc, 12, N * HEIGHT + 100 + k * 25, left[k], (int)wcslen(left[k]));
+        TextOutW(hdc, 475, N * HEIGHT + 100 + k * 25, right[k], (int)wcslen(right[k]));
     }
+
+    const WCHAR* colors = L"Цвета: синий - игрок, чёрный - стена, жёлтый - золото, серый - пустая клетка.";
+    const WCHAR* rules = L"Действие расходует 1 энергию. Найденное золото даёт +5 энергии.";
+    TextOutW(hdc, 12, N * HEIGHT + 236, colors, (int)wcslen(colors));
+    TextOutW(hdc, 12, N * HEIGHT + 262, rules, (int)wcslen(rules));
 }
 
-static void movePlayer(int deltaRow, int deltaCol) {
-    int row, col;
-    if (!playerPosition(&row, &col))
-        return;
 
-    int nextRow = row + deltaRow;
-    int nextCol = col + deltaCol;
-    if (nextRow < 0 || nextRow >= N || nextCol < 0 || nextCol >= M) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Впереди граница поля. Дальше пройти нельзя.");
-        return;
-    }
+// Сообщаем, что находится в направлении движения, не меняя карту.
+void describeObstacle(int di, int dj) {
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < M; j++) {
+            if (map[i][j] != PLAYER)
+                continue;
 
-    if (map[nextRow][nextCol] == WALL) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Впереди стена. Она преграждает путь.");
-        return;
-    }
-    if (map[nextRow][nextCol] == GOLD) {
-        gold++;
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Вы нашли золото! Энергия восполнится на 5 единиц.");
-    } else {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Впереди свободная клетка. Вы сделали шаг.");
-    }
-    map[row][col] = EMPTY;
-    map[nextRow][nextCol] = PLAYER;
-    steps++;
-}
-
-void Left(void) { movePlayer(0, -1); }
-void Right(void) { movePlayer(0, 1); }
-void Up(void) { movePlayer(-1, 0); }
-void Down(void) { movePlayer(1, 0); }
-
-void InsertWallLeft(void) {
-    int row, col;
-    if (!playerPosition(&row, &col)) return;
-    if (col == 0) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Слева граница поля.");
-    } else if (map[row][col - 1] == EMPTY) {
-        map[row][col - 1] = WALL;
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Слева появилась стена.");
-    } else {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Слева уже есть препятствие или золото.");
-    }
-}
-
-void InsertGoldRight(void) {
-    int row, col;
-    if (!playerPosition(&row, &col)) return;
-    if (col == M - 1) {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Справа граница поля.");
-    } else if (map[row][col + 1] == EMPTY) {
-        map[row][col + 1] = GOLD;
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Справа появилось золото.");
-    } else {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Справа клетка занята.");
-    }
-}
-
-void DeleteWallUp(void) {
-    int row, col;
-    if (!playerPosition(&row, &col)) return;
-    if (row > 0 && map[row - 1][col] == WALL) {
-        map[row - 1][col] = EMPTY;
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Стена сверху разрушена.");
-    } else {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Сверху нет стены, которую можно разрушить.");
-    }
-}
-
-void DeleteWallDown(void) {
-    int row, col;
-    if (!playerPosition(&row, &col)) return;
-    if (row < N - 1 && map[row + 1][col] == WALL) {
-        map[row + 1][col] = EMPTY;
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Стена снизу разрушена.");
-    } else {
-        wcscpy_s(gameMessage, _countof(gameMessage), L"Снизу нет стены, которую можно разрушить.");
-    }
-}
-
-void DeleteRightWalls(void) {
-    int row, col;
-    if (!playerPosition(&row, &col)) return;
-    int count = 0;
-    for (int j = col + 1; j < M; j++)
-        if (map[row][j] == WALL) {
-            map[row][j] = EMPTY;
-            count++;
-        }
-    wcscpy_s(gameMessage, _countof(gameMessage),
-        count ? L"Все стены справа в этой строке разрушены." : L"Справа в этой строке стен нет.");
-}
-
-void DeleteWallsNearby(void) {
-    int row, col;
-    if (!playerPosition(&row, &col)) return;
-    int count = 0;
-    const int dr[4] = { -1, 1, 0, 0 };
-    const int dc[4] = { 0, 0, -1, 1 };
-    for (int k = 0; k < 4; k++) {
-        int r = row + dr[k], c = col + dc[k];
-        if (r >= 0 && r < N && c >= 0 && c < M && map[r][c] == WALL) {
-            map[r][c] = EMPTY;
-            count++;
+            int r = i + di, c = j + dj;
+            if (r < 0 || r >= N || c < 0 || c >= M)
+                wcscpy_s(gameMessage, _countof(gameMessage), L"Вы уперлись в границу поля.");
+            else if (map[r][c] == WALL)
+                wcscpy_s(gameMessage, _countof(gameMessage), L"Вы наткнулись на стену.");
+            else if (map[r][c] == GOLD)
+                wcscpy_s(gameMessage, _countof(gameMessage), L"Вы нашли золото! +5 энергии.");
+            else
+                wcscpy_s(gameMessage, _countof(gameMessage), L"Вы перешли на свободную клетку.");
+            return;
         }
     }
-    wcscpy_s(gameMessage, _countof(gameMessage),
-        count ? L"Соседние стены разрушены." : L"В соседних клетках нет стен.");
 }
 
-void DeleteWallsDist2(void) {
-    int row, col;
-    if (!playerPosition(&row, &col)) return;
-    int count = 0;
-    for (int i = row - 2; i <= row + 2; i++)
-        for (int j = col - 2; j <= col + 2; j++)
-            if (i >= 0 && i < N && j >= 0 && j < M && map[i][j] == WALL) {
-                map[i][j] = EMPTY;
-                count++;
+void Left() {
+	int i, j;
+
+	for (i = 0; i < N; i++) {
+		for (j = 1; j < M; j++) {
+			if (map[i][j] == PLAYER) {
+				if (map[i][j - 1] == EMPTY) {
+					map[i][j - 1] = PLAYER;
+					map[i][j] = EMPTY;
+					steps++;
+				}
+				else if (map[i][j - 1] == GOLD) {
+					map[i][j - 1] = PLAYER;
+					map[i][j] = EMPTY;
+					steps++;
+					gold++;
+				}
+			}
+		}
+	}
+
+
+}
+
+void Right() {
+	int i, j;
+
+	for (i = 0; i < N; i++) {
+		for (j = M - 2; j >= 0; j--) {
+			if (map[i][j] == PLAYER) {
+				if (map[i][j + 1] == EMPTY) {
+					map[i][j + 1] = PLAYER;
+					map[i][j] = EMPTY;
+					steps++;
+				}
+				else if (map[i][j + 1] == GOLD) {
+					map[i][j + 1] = PLAYER;
+					map[i][j] = EMPTY;
+					steps++;
+					gold++;
+				}
+			}
+		}
+	}
+}
+
+void Up() {
+	for (int i = 1; i < N; i++) {
+		for (int j = 0; j < M; j++) {
+			if (map[i][j] == PLAYER) {
+				if (map[i - 1][j] == EMPTY) {
+					map[i - 1][j] = PLAYER;
+					map[i][j] = EMPTY;
+					steps++;
+				}
+				else if (map[i - 1][j] == GOLD) {
+					map[i - 1][j] = PLAYER;
+					map[i][j] = EMPTY;
+					gold++;
+					steps++;
+				}
+			}
+		}
+	}
+}
+
+void Down() {
+	for (int i = N - 2; i >= 0; i--) {
+		for (int j = 0; j < M; j++) {
+			if (map[i][j] == PLAYER) {
+				if (map[i + 1][j] == EMPTY) {
+					map[i + 1][j] = PLAYER;
+					map[i][j] = EMPTY;
+					steps++;
+				}
+				else if (map[i + 1][j] == GOLD) {
+					map[i + 1][j] = PLAYER;
+					map[i][j] = EMPTY;
+					gold++;
+					steps++;
+				}
+			}
+		}
+	}
+}
+
+void InsertWallLeft() {
+	for (int i = 0; i < N; i++)
+		for (int j = 1; j < M; j++)
+			if (map[i][j] == PLAYER && map[i][j - 1] == EMPTY)
+				map[i][j - 1] = WALL;
+}
+
+void InsertGoldRight() {
+	for (int i = 0; i < N; i++)
+		for (int j = 0; j < M - 1; j++)
+			if (map[i][j] == PLAYER && map[i][j + 1] == EMPTY)
+				map[i][j + 1] = GOLD;
+}
+
+// разрушение стены сверху
+void DeleteWallUp() {
+	for (int i = 1; i < N; i++)
+		for (int j = 0; j < M; j++)
+			if (map[i][j] == PLAYER && map[i - 1][j] == WALL)
+				map[i - 1][j] = EMPTY;
+}
+
+// разрушение стены снизу
+void DeleteWallDown() {
+	for (int i = 0; i < N - 1; i++)
+		for (int j = 0; j < M; j++)
+			if (map[i][j] == PLAYER && map[i + 1][j] == WALL)
+				map[i + 1][j] = EMPTY;
+}
+
+void DeleteRightWalls() {
+	int isPlayer = 0;
+
+	for (int i = 0; i < N; i++) {
+		if (isPlayer) break;
+		for (int j = 0; j < M; j++) {
+			if (map[i][j] == PLAYER) {
+				isPlayer = 1;
+				continue;
+			}
+			if (isPlayer && map[i][j] == WALL) map[i][j] = EMPTY;
+		}
+	}
+}
+
+void DeleteWallsNearby() {
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < M; j++) {
+            if (map[i][j] == PLAYER) {
+                if (i > 0 && map[i - 1][j] == WALL) map[i - 1][j] = EMPTY;
+                if (i < N - 1 && map[i + 1][j] == WALL) map[i + 1][j] = EMPTY;
+                if (j > 0 && map[i][j - 1] == WALL) map[i][j - 1] = EMPTY;
+                if (j < M - 1 && map[i][j + 1] == WALL) map[i][j + 1] = EMPTY;
             }
-    wcscpy_s(gameMessage, _countof(gameMessage),
-        count ? L"Стены на расстоянии до двух клеток разрушены." : L"Поблизости нет стен.");
-}
-
-static void turnWallToGold(int row, int col) {
-    if (row < 0 || row >= N || col < 0 || col >= M || map[row][col] != WALL)
-        return;
-    map[row][col] = GOLD;
-    turnWallToGold(row - 1, col);
-    turnWallToGold(row + 1, col);
-    turnWallToGold(row, col - 1);
-    turnWallToGold(row, col + 1);
-}
-
-void MidasHand(void) {
-    int row, col;
-    if (!playerPosition(&row, &col)) return;
-    const int dr[4] = { -1, 1, 0, 0 };
-    const int dc[4] = { 0, 0, -1, 1 };
-    int found = 0;
-    for (int k = 0; k < 4; k++) {
-        int r = row + dr[k], c = col + dc[k];
-        if (r >= 0 && r < N && c >= 0 && c < M && map[r][c] == WALL) {
-            turnWallToGold(r, c);
-            found = 1;
         }
     }
-    wcscpy_s(gameMessage, _countof(gameMessage),
-        found ? L"Прикосновение Мидаса: соединённые стены стали золотом."
-              : L"Рядом нет стены для превращения в золото.");
+}
+
+void DeleteWallsDist2() {
+	int i, j;
+	int isFound = 0;
+	
+	for (i = 0; i < N; i++) {
+		for (j = 0; j < M; j++) {
+			if (map[i][j] == PLAYER)
+				isFound = 1;
+			if (isFound) break;
+		}
+		if (isFound) break;
+	}
+
+	for (int di = max(0, i - 2); di <= min(i + 2, N - 1); di++)
+		for (int dj = max(0, j - 2); dj <= min(j + 2, M - 1); dj++)
+			if (map[di][dj] == WALL)
+				map[di][dj] = EMPTY;
+}
+
+static void doMidasHand(int i, int j);
+
+void MidasHand() {
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < M; j++) {
+            if (map[i][j] == PLAYER) {
+                if (i > 0 && map[i - 1][j] == WALL) doMidasHand(i - 1, j);
+                if (i < N - 1 && map[i + 1][j] == WALL) doMidasHand(i + 1, j);
+                if (j > 0 && map[i][j - 1] == WALL) doMidasHand(i, j - 1);
+                if (j < M - 1 && map[i][j + 1] == WALL) doMidasHand(i, j + 1);
+            }
+        }
+    }
+}
+
+static void doMidasHand(int i, int j) {
+	if (map[i][j] == WALL) {
+		map[i][j] = GOLD;
+		if (i > 0) doMidasHand(i - 1, j);
+		if (i < N - 1) doMidasHand(i + 1, j);
+		if (j > 0) doMidasHand(i, j - 1);
+		if (j < M - 1) doMidasHand(i, j + 1);
+	}
 }
