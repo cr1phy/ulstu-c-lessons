@@ -7,6 +7,29 @@
 
 #define MAX_LOADSTRING 100
 
+//#define N 10
+//#define M 15
+//
+//// Коды ячеек:
+//// 0 - свободна
+//// 1 - игрок
+//// 2 - препятствие
+//// 3 - золото
+//int map[N][M] = {
+//    {0, 0, 0, 0, 0,   0, 0, 0, 0, 0,   0, 0, 0, 0, 0},
+//    {0, 1, 0, 0, 0,   0, 0, 0, 0, 3,   0, 0, 0, 0, 0},
+//    {0, 0, 0, 0, 0,   0, 0, 0, 0, 3,   0, 0, 0, 0, 0},
+//    {0, 0, 0, 3, 3,   3, 3, 0, 0, 0,   3, 3, 0, 0, 0},
+//    {0, 0, 0, 0, 0,   0, 3, 0, 0, 0,   3, 3, 0, 0, 0},
+//
+//    {0, 0, 0, 0, 0,   0, 3, 3, 3, 0,   0, 0, 0, 0, 0},
+//    {0, 0, 0, 0, 0,   0, 0, 0, 3, 0,   2, 0, 0, 2, 0},
+//    {0, 0, 0, 0, 0,   0, 0, 2, 0, 0,   2, 0, 0, 2, 0},
+//    {0, 0, 0, 0, 0,   0, 2, 2, 2, 2,   2, 2, 2, 2, 0},
+//    {0, 0, 0, 0, 0,   0, 0, 0, 0, 0,   0, 0, 0, 0, 0}
+//};
+
+
 // Глобальные переменные:
 HINSTANCE hInst;                                // текущий экземпляр
 WCHAR szTitle[MAX_LOADSTRING];                  // Текст строки заголовка
@@ -26,12 +49,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     UNREFERENCED_PARAMETER(hPrevInstance);
     UNREFERENCED_PARAMETER(lpCmdLine);
 
+    // TODO: Разместите код здесь.
 
     // Инициализация глобальных строк
     LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
     LoadStringW(hInstance, IDC_PART2, szWindowClass, MAX_LOADSTRING);
-    if (!MyRegisterClass(hInstance))
-        return FALSE;
+    MyRegisterClass(hInstance);
 
     // Выполнить инициализацию приложения:
     if (!InitInstance (hInstance, nCmdShow))
@@ -154,47 +177,89 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         break;
     case WM_KEYDOWN:
         calculateEnergy();
-
-        // Сохранение и загрузка доступны даже после окончания игры.
-        if (wParam == 'Y') {
-            save();
-        } else if (wParam == 'H') {
-            load();
-        } else if (energy <= 0) {
+        if (energy <= 0 && wParam != 'Y' && wParam != 'H') {
             wcscpy_s(gameMessage, _countof(gameMessage),
                 L"Энергия закончилась. Загрузите сохранение клавишей H.");
-        } else {
-            int performedAction = 1;
-            switch (wParam) {
-            case VK_DOWN: Down(); break;
-            case VK_LEFT: Left(); break;
-            case VK_UP: Up(); break;
-            case VK_RIGHT: Right(); break;
-            case 'L': InsertWallLeft(); break;
-            case 'R':
-                if (energy >= 10)
-                    InsertGoldRight();
-                else
-                    wcscpy_s(gameMessage, _countof(gameMessage),
-                        L"Для создания золота справа нужно не менее 10 энергии.");
-                break;
-            case 'U': DeleteWallUp(); break;
-            case 'D': DeleteWallDown(); break;
-            case 'Z': DeleteRightWalls(); break;
-            case 'A': DeleteWallsNearby(); break;
-            case 'O': DeleteWallsDist2(); break;
-            case 'M': MidasHand(); break;
-            default: performedAction = 0; break;
-            }
-            if (performedAction) {
-                // Попытка действия тоже расходует энергию, включая столкновение со стеной.
-                actions++;
-                calculateEnergy();
-                if (energy <= 0)
-                    wcscpy_s(gameMessage, _countof(gameMessage),
-                        L"Энергия закончилась. Для продолжения загрузите сохранение (H).");
-            }
+            InvalidateRect(hWnd, NULL, TRUE);
+            break;
         }
+        switch (wParam)
+        {
+        case 'Y':
+            save();
+            break;
+        case 'H':
+            load();
+            break;
+        case VK_DOWN:
+            describeObstacle(1, 0);
+            Down();
+            actions++;
+            break;
+        case VK_LEFT:
+            describeObstacle(0, -1);
+            Left();
+            actions++;
+            break;
+        case VK_UP:
+            describeObstacle(-1, 0);
+            Up();
+            actions++;
+            break;
+        case VK_RIGHT:
+            describeObstacle(0, 1);
+            Right();
+            actions++;
+            break;
+        // 11.2.3
+        case 'L':
+            InsertWallLeft(); actions++;
+            break;
+        // 11.2.4
+        case 'R':
+            if (energy >= 10) {
+                InsertGoldRight();
+                actions++;
+            } else {
+                wcscpy_s(gameMessage, _countof(gameMessage),
+                    L"Для создания золота нужно не менее 10 энергии.");
+            }
+            break;
+        // 11.2.5
+        case 'U':
+            DeleteWallUp(); actions++;
+            break;
+        // 11.2.6
+        case 'D':
+            DeleteWallDown(); actions++;
+            break;
+        // 11.2.7
+        case 'Z':
+            DeleteRightWalls();
+            actions++;
+            break;
+        // 11.2.8
+        case 'A':
+            DeleteWallsNearby();
+            actions++;
+            break;
+        // 11.2.9
+        case 'O':
+            DeleteWallsDist2();
+            actions++;
+            break;
+        // 11.2.10
+        // energy = START - actions + gold * GAIN
+        // 11.2.11
+        case 'M':
+            MidasHand();
+            actions++;
+            break;
+        }
+        calculateEnergy();
+        if (energy <= 0 && wParam != 'Y' && wParam != 'H')
+            wcscpy_s(gameMessage, _countof(gameMessage),
+                L"Энергия закончилась. Загрузите сохранение клавишей H.");
         InvalidateRect(hWnd, NULL, TRUE);
         break;
     case WM_DESTROY:
