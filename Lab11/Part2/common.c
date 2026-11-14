@@ -155,19 +155,37 @@ void drawMap(HDC hdc) {
         DeleteObject(brushes[i]);
 }
 
+static void drawLabel(HDC hdc, int x, int y, const WCHAR* label) {
+    TextOutW(hdc, x, y, label, (int)wcslen(label));
+}
+
 void drawStats(HDC hdc) {
     WCHAR stats[160];
     swprintf_s(stats, _countof(stats),
         L"Шаги: %d    Энергия: %d    Золото: %d    Действия: %d",
         steps, energy, gold, actions);
-    TextOutW(hdc, 12, N * HEIGHT + 12, stats, (int)wcslen(stats));
-    TextOutW(hdc, 12, N * HEIGHT + 40, gameMessage, (int)wcslen(gameMessage));
-    const WCHAR* help1 = L"Стрелки — ходить; Y — сохранить; H — загрузить; L — стена слева; R — золото справа.";
-    const WCHAR* help2 = L"U/D — убрать стену сверху/снизу; Z — убрать стены справа; A — убрать соседние стены.";
-    const WCHAR* help3 = L"O — убрать стены в радиусе 2 клеток; M — превратить смежные стены в золото.";
-    TextOutW(hdc, 12, N * HEIGHT + 68, help1, (int)wcslen(help1));
-    TextOutW(hdc, 12, N * HEIGHT + 92, help2, (int)wcslen(help2));
-    TextOutW(hdc, 12, N * HEIGHT + 116, help3, (int)wcslen(help3));
+
+    drawLabel(hdc, 12, N * HEIGHT + 12, stats);
+    drawLabel(hdc, 12, N * HEIGHT + 40, gameMessage);
+
+    // Постоянная подсказка в окне: игрок видит назначение каждой клавиши.
+    drawLabel(hdc, 12, N * HEIGHT + 72, L"УПРАВЛЕНИЕ");
+    drawLabel(hdc, 12, N * HEIGHT + 100, L"Стрелки — перемещение по полю");
+    drawLabel(hdc, 12, N * HEIGHT + 125, L"L — поставить стену слева");
+    drawLabel(hdc, 12, N * HEIGHT + 150, L"R — создать золото справа (от 10 энергии)");
+    drawLabel(hdc, 12, N * HEIGHT + 175, L"U / D — разрушить стену сверху / снизу");
+    drawLabel(hdc, 12, N * HEIGHT + 200, L"Y — сохранить игру");
+
+    drawLabel(hdc, 475, N * HEIGHT + 100, L"Z — разрушить все стены справа в строке");
+    drawLabel(hdc, 475, N * HEIGHT + 125, L"A — разрушить соседние стены");
+    drawLabel(hdc, 475, N * HEIGHT + 150, L"O — разрушить стены в радиусе 2 клеток");
+    drawLabel(hdc, 475, N * HEIGHT + 175, L"M — превратить смежные стены в золото");
+    drawLabel(hdc, 475, N * HEIGHT + 200, L"H — загрузить игру");
+
+    drawLabel(hdc, 12, N * HEIGHT + 236,
+        L"Цвета: синий — игрок, чёрный — стена, жёлтый — золото, серый — свободная клетка.");
+    drawLabel(hdc, 12, N * HEIGHT + 262,
+        L"Попытка действия тратит 1 энергию. Подобранное золото даёт +5 энергии.");
 }
 
 static void movePlayer(int deltaRow, int deltaCol) {
