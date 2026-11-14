@@ -99,7 +99,7 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
    hInst = hInstance; // Сохранить маркер экземпляра в глобальной переменной
 
    HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
-      CW_USEDEFAULT, 0, 960, 610, NULL, NULL, hInstance, NULL);
+      CW_USEDEFAULT, 0, 990, 760, NULL, NULL, hInstance, NULL);
 
    if (!hWnd)
    {
