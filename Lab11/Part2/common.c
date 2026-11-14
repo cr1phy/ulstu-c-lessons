@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 
 #define START 15
 #define GAIN 5
@@ -161,9 +162,12 @@ void drawStats(HDC hdc) {
         steps, energy, gold, actions);
     TextOutW(hdc, 12, N * HEIGHT + 12, stats, (int)wcslen(stats));
     TextOutW(hdc, 12, N * HEIGHT + 40, gameMessage, (int)wcslen(gameMessage));
-    TextOutW(hdc, 12, N * HEIGHT + 68,
-        L"Y — сохранить, H — загрузить. L/R/U/D/Z/A/O/M — действия.",
-        (int)wcslen(L"Y — сохранить, H — загрузить. L/R/U/D/Z/A/O/M — действия."));
+    const WCHAR* help1 = L"Стрелки — ходить; Y — сохранить; H — загрузить; L — стена слева; R — золото справа.";
+    const WCHAR* help2 = L"U/D — убрать стену сверху/снизу; Z — убрать стены справа; A — убрать соседние стены.";
+    const WCHAR* help3 = L"O — убрать стены в радиусе 2 клеток; M — превратить смежные стены в золото.";
+    TextOutW(hdc, 12, N * HEIGHT + 68, help1, (int)wcslen(help1));
+    TextOutW(hdc, 12, N * HEIGHT + 92, help2, (int)wcslen(help2));
+    TextOutW(hdc, 12, N * HEIGHT + 116, help3, (int)wcslen(help3));
 }
 
 static void movePlayer(int deltaRow, int deltaCol) {
