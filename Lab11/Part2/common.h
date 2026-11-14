@@ -1,42 +1,38 @@
-﻿#pragma once
-#include <wtypes.h>
+#pragma once
+#include <windows.h>
 
-#define WIDTH 30
-#define HEIGHT 20
-
+#define WIDTH 60
+#define HEIGHT 40
 #define N 10
 #define M 15
 
-int map[N][M];
-int steps;
-int gold;
-int energy;
-int actions;
+enum Cell { EMPTY, PLAYER, WALL, GOLD, CELL_COUNT };
 
 extern int map[N][M];
 extern int steps;
 extern int gold;
 extern int energy;
 extern int actions;
+extern WCHAR gameMessage[160];
 
-void save();
-void load();
+int save(void);
+int load(void);
 
-void calculateEnergy();
+void calculateEnergy(void);
 void drawMap(HDC hdc);
+void drawStats(HDC hdc);
+void updateGameMessage(void);
 
-void Left();
-void Right();
-void Up();
-void Down();
+void Left(void);
+void Right(void);
+void Up(void);
+void Down(void);
 
-void InsertWallLeft();
-void InsertGoldRight();
-void DeleteWallUp();
-void DeleteWallDown();
-void DeleteRightWalls();
-void DeleteWallsNearby();
-void DeleteWallsDist2();
-
-void MidasHand();
-void doMidasHand(int i, int j);
+void InsertWallLeft(void);
+void InsertGoldRight(void);
+void DeleteWallUp(void);
+void DeleteWallDown(void);
+void DeleteRightWalls(void);
+void DeleteWallsNearby(void);
+void DeleteWallsDist2(void);
+void MidasHand(void);
