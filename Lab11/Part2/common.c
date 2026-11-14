@@ -1,4 +1,4 @@
-#include "common.h"
+﻿#include "common.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -160,6 +160,14 @@ static void drawLabel(HDC hdc, int x, int y, const WCHAR* label) {
 }
 
 void drawStats(HDC hdc) {
+    // Явно выбираем Unicode-шрифт с поддержкой кириллицы.
+    HFONT font = CreateFontW(
+        -18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, RUSSIAN_CHARSET,
+        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    HGDIOBJ oldFont = font ? SelectObject(hdc, font) : NULL;
+    int oldBkMode = SetBkMode(hdc, TRANSPARENT);
+
     WCHAR stats[160];
     swprintf_s(stats, _countof(stats),
         L"Шаги: %d    Энергия: %d    Золото: %d    Действия: %d",
@@ -186,6 +194,12 @@ void drawStats(HDC hdc) {
         L"Цвета: синий — игрок, чёрный — стена, жёлтый — золото, серый — свободная клетка.");
     drawLabel(hdc, 12, N * HEIGHT + 262,
         L"Попытка действия тратит 1 энергию. Подобранное золото даёт +5 энергии.");
+
+    SetBkMode(hdc, oldBkMode);
+    if (font) {
+        SelectObject(hdc, oldFont);
+        DeleteObject(font);
+    }
 }
 
 static void movePlayer(int deltaRow, int deltaCol) {
