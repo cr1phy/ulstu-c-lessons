@@ -237,7 +237,7 @@ void L1213() {
     printf("</Task 3>\n");
 }
 
-void L1215(void) {
+static void runIntVectorTests(void) {
     IntVector vec = NewIntVector(3);
     int result;
 
@@ -314,4 +314,115 @@ void L1215(void) {
     printf("Stress test: OK\n");
 
     printf("\nAll tests passed!\n");
+}
+
+/* Interactive exercise for the vector; the original assert tests remain available. */
+static int readVectorMenuNumber(const char* prompt, int* value) {
+    printf("%s", prompt);
+    int status = scanf_s("%d", value);
+    if (status == 1) return 1;
+    if (status == EOF) return -1;
+    int ch;
+    while ((ch = getchar()) != '\n' && ch != EOF) {}
+    printf("Нужно ввести целое число.\n");
+    return 0;
+}
+
+static void showIntVector(const IntVector* vec) {
+    printf("length = %d, capacity = %d\n", vec->length, vec->capacity);
+    printf("data: [");
+    for (int i = 0; i < vec->length; ++i) {
+        if (i != 0) printf(", ");
+        printf("%d", vec->data[i]);
+    }
+    printf("]\n");
+}
+
+void L1215(void) {
+    IntVector vec = NewIntVector(0);
+
+    for (;;) {
+        int command;
+        printf("\n========== 12.1.5: IntVector ==========\n");
+        printf("1: Запустить автоматические тесты\n");
+        printf("2: Создать новый вектор\n");
+        printf("3: PushBack - добавить в конец\n");
+        printf("4: PopBack - убрать последний\n");
+        printf("5: Insert - вставить по индексу\n");
+        printf("6: Remove - удалить по индексу\n");
+        printf("7: Get - получить элемент\n");
+        printf("8: Показать вектор\n");
+        printf("0: Назад\n");
+        int status = readVectorMenuNumber(">>> ", &command);
+        if (status < 0 || (status == 1 && command == 0)) break;
+        if (status == 0) continue;
+
+        int index, value;
+        switch (command) {
+        case 1:
+            runIntVectorTests();
+            break;
+        case 2: {
+            int length;
+            if (readVectorMenuNumber("Начальная длина (0..10000): ", &length) != 1)
+                break;
+            if (length < 0 || length > 10000) {
+                printf("Допустимая длина: 0..10000.\n");
+                break;
+            }
+            IntVector newVec = NewIntVector(length);
+            if (length > 0 && newVec.data == NULL) {
+                printf("Не удалось выделить память.\n");
+                break;
+            }
+            FreeIntVector(&vec);
+            vec = newVec;
+            printf("Вектор создан; элементы заполнены нулями.\n");
+            showIntVector(&vec);
+            break;
+        }
+        case 3:
+            if (readVectorMenuNumber("Значение: ", &value) != 1) break;
+            PushBack(&vec, value);
+            showIntVector(&vec);
+            break;
+        case 4:
+            if (vec.length == 0) {
+                printf("Вектор пуст.\n");
+                break;
+            }
+            printf("Удалённый элемент: %d\n", PopBack(&vec));
+            showIntVector(&vec);
+            break;
+        case 5:
+            if (readVectorMenuNumber("Индекс вставки: ", &index) != 1) break;
+            if (readVectorMenuNumber("Значение: ", &value) != 1) break;
+            if (!Insert(&vec, index, value))
+                printf("Недопустимый индекс (0..%d).\n", vec.length);
+            else
+                showIntVector(&vec);
+            break;
+        case 6:
+            if (readVectorMenuNumber("Индекс удаления: ", &index) != 1) break;
+            if (!Remove(&vec, index))
+                printf("Недопустимый индекс (0..%d).\n", vec.length - 1);
+            else
+                showIntVector(&vec);
+            break;
+        case 7:
+            if (readVectorMenuNumber("Индекс: ", &index) != 1) break;
+            if (index < 0 || index >= vec.length) {
+                printf("Недопустимый индекс (0..%d).\n", vec.length - 1);
+                break;
+            }
+            printf("data[%d] = %d\n", index, Get(vec, index));
+            break;
+        case 8:
+            showIntVector(&vec);
+            break;
+        default:
+            printf("Неизвестная команда.\n");
+        }
+    }
+    FreeIntVector(&vec);
 }
