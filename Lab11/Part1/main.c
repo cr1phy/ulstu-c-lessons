@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <limits.h>
 #include <Windows.h>
 
 #define MAX_N 16
@@ -18,6 +19,7 @@ int n = 3;
 int m = 4;
 
 char path[1024];
+char binary_path[1024];
 
 // 11.1.2
 static void fill() {
@@ -69,7 +71,7 @@ static void input_array() {
 
 	printf("Сколько чисел в строке?\n>>> ");
 	scanf_s("%d", &temp_m);
-	if (0 >= temp_m || temp_m > MAX_N) {
+	if (0 >= temp_m || temp_m > MAX_M) {
 		printf("Некорректное количество чисел для каждой строки!\n");
 		return;
 	}
@@ -104,45 +106,43 @@ static void save_array() {
 }
 
 // 11.1.6
+// 11.1.6
 static void load_array() {
-	FILE* fout = fopen(path, "rt");
-	if (!fout) {
-		printf("Файла не существует\n");
-		return;
-	}
+    FILE* fin = fopen(path, "rt");
+    if (!fin) {
+        printf("Файла не существует\n");
+        return;
+    }
 
-	int temp_n, temp_m;
+    int temp_n, temp_m;
+    int temp[MAX_N][MAX_M] = { 0 };
 
-	fscanf_s(fout, "%d", &temp_n);
-	fscanf_s(fout, "%d", &temp_m);
+    if (fscanf_s(fin, "%d%d", &temp_n, &temp_m) != 2 ||
+        temp_n <= 0 || temp_n > MAX_N || temp_m <= 0 || temp_m > MAX_M) {
+        printf("Некорректные размеры массива в файле!\n");
+        fclose(fin);
+        return;
+    }
 
-	if (0 >= temp_n || temp_n > MAX_N) {
-		printf("Некорректное количество строк!\n");
-		fclose(fout);
-		return;
-	}
+    for (int i = 0; i < temp_n; i++) {
+        for (int j = 0; j < temp_m; j++) {
+            if (fscanf_s(fin, "%d", &temp[i][j]) != 1) {
+                printf("Некорректные данные в файле!\n");
+                fclose(fin);
+                return;
+            }
+        }
+    }
 
-	if (0 >= temp_m || temp_m > MAX_N) {
-		printf("Некорректное количество чисел для каждой строки!\n");
-		fclose(fout);
-		return;
-	}
-
-	n = temp_n;
-	m = temp_m;
-
-	for (int i = 0; i < n; i++) {
-		for (int j = 0; j < m; j++) {
-			fscanf_s(fout, "%d", &arr[i][j]);
-		}
-	}
-
-	fclose(fout);
+    fclose(fin);
+    memcpy(arr, temp, sizeof(arr));
+    n = temp_n;
+    m = temp_m;
 }
 
 // 11.1.7
 static void binsave_array() {
-	FILE* fout = fopen(path, "wb");
+	FILE* fout = fopen(binary_path, "wb");
 	if (!fout) {
 		printf("Файл не записался по непонятной причине\n");
 		return;
@@ -156,40 +156,33 @@ static void binsave_array() {
 }
 
 // 11.1.7
+// 11.1.7
 static void binload_array() {
-	FILE* fin = fopen(path, "rb");
-	if (!fin) {
-		printf("Файла не существует\n");
-		return;
-	}
+    FILE* fin = fopen(binary_path, "rb");
+    if (!fin) {
+        printf("Файла не существует\n");
+        return;
+    }
 
-	int temp_n, temp_m;
+    int temp_n, temp_m;
+    int temp[MAX_N][MAX_M];
+    if (fread(&temp_n, sizeof(temp_n), 1, fin) != 1 ||
+        fread(&temp_m, sizeof(temp_m), 1, fin) != 1 ||
+        temp_n <= 0 || temp_n > MAX_N || temp_m <= 0 || temp_m > MAX_M ||
+        fread(temp, sizeof(temp), 1, fin) != 1) {
+        printf("Некорректный двоичный файл!\n");
+        fclose(fin);
+        return;
+    }
 
-	fread(&temp_n, sizeof(temp_n), 1, fin);
-	fread(&temp_m, sizeof(temp_m), 1, fin);
-
-	if (0 >= temp_n || temp_n > MAX_N) {
-		printf("Некорректное количество строк!\n");
-		fclose(fin);
-		return;
-	}
-
-	if (0 >= temp_m || temp_m > MAX_N) {
-		printf("Некорректное количество чисел для каждой строки!\n");
-		fclose(fin);
-		return;
-	}
-
-	n = temp_n;
-	m = temp_m;
-
-	fread(arr, sizeof(arr), 1, fin);
-	
-	fclose(fin);
+    fclose(fin);
+    memcpy(arr, temp, sizeof(arr));
+    n = temp_n;
+    m = temp_m;
 }
 
 static void delete_row_inner(int x) {
-	for (int i = x; i < n; i++) {
+	for (int i = x; i < n - 1; i++) {
 		for (int j = 0; j < m; j++) {
 			arr[i][j] = arr[i + 1][j];
 		}
@@ -222,18 +215,22 @@ static void duplicate_column() {
 		return;
 	}
 
-	m++;
+	if (m >= MAX_M) {
+		printf("Нельзя добавить столбец: массив заполнен.\n");
+		return;
+	}
 
-	for (int c = m; y <= c; c--) {
+	for (int c = m; c > y; c--) {
 		for (int i = 0; i < n; i++) {
-			arr[i][c + 1] = arr[i][c];
+			arr[i][c] = arr[i][c - 1];
 		}
 	}
+	m++;
 }
 
 // 11.1.10
 static void A2() {
-	int maximum = 0, minimum = 2 * sizeof(int) - 1;
+	int maximum = arr[0][0], minimum = arr[0][0];
 	int i_min = 0, j_min = 0;
 	int i_max = 0, j_max = 0;
 
@@ -252,8 +249,8 @@ static void A2() {
 		}
 	}
 
-	int avg = (maximum + minimum) / 2;
-	for (int i = i_max; i <= n; i++)
+	int avg = (int)(((long long)maximum + minimum) / 2);
+	for (int i = i_max; i < n; i++)
 		for (int j = j_max; j >= 0; j--)
 			arr[i][j] = avg;
 	arr[i_max][j_max] = maximum;
@@ -264,7 +261,7 @@ static void B2() {
 	int deletions[MAX_N];
 	int len = 0;
 
-	for (int i = 0; i < n; i++)
+	for (int i = 0; i < n && i < m; i++)
 		if (arr[i][i] % 2 == 0)
 			deletions[len++] = i;
 
@@ -301,18 +298,20 @@ static void menu() {
 	printf("-1: выйти из программы\n");
 }
 
-void main() {
+int main(void) {
 	SetConsoleCP(1251);
 	SetConsoleOutputCP(1251);
 	size_t len = 0;
 
 	if (getenv_s(&len, path, sizeof(path), "TEMP") != 0 || len == 0) {
 		printf("системная переменная TEMP не найдена\n");
-		return;
+		return 1;
 	}
-	if (strcat_s(path, sizeof(path), "\\array.txt") != 0) {
+	if (strcpy_s(binary_path, sizeof(binary_path), path) != 0 ||
+		strcat_s(binary_path, sizeof(binary_path), "\\array.bin") != 0 ||
+		strcat_s(path, sizeof(path), "\\array.txt") != 0) {
 		printf("путь не влез в буфер\n");
-		return;
+		return 1;
 	}
 
 	int n;
@@ -370,4 +369,5 @@ void main() {
 	} while (n != -1);
 
 	printf("Пока!\n");
+	return 0;
 }

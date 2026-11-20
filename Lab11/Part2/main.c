@@ -122,7 +122,7 @@ BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
    hInst = hInstance; // Сохранить маркер экземпляра в глобальной переменной
 
    HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
-      CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, hInstance, NULL);
+      CW_USEDEFAULT, 0, 990, 760, NULL, NULL, hInstance, NULL);
 
    if (!hWnd)
    {
@@ -169,15 +169,20 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             HDC hdc = BeginPaint(hWnd, &ps);
             
             calculateEnergy();
-            if (energy > 0) {
-                drawMap(hdc);
-                drawStats(hdc);
-            }
+            drawMap(hdc);
+            drawStats(hdc);
 
             EndPaint(hWnd, &ps);
         }
         break;
     case WM_KEYDOWN:
+        calculateEnergy();
+        if (energy <= 0 && wParam != 'Y' && wParam != 'H') {
+            wcscpy_s(gameMessage, _countof(gameMessage),
+                L"Энергия закончилась. Загрузите сохранение клавишей H.");
+            InvalidateRect(hWnd, NULL, TRUE);
+            break;
+        }
         switch (wParam)
         {
         case 'Y':
@@ -187,18 +192,22 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             load();
             break;
         case VK_DOWN:
+            describeObstacle(1, 0);
             Down();
             actions++;
             break;
         case VK_LEFT:
+            describeObstacle(0, -1);
             Left();
             actions++;
             break;
         case VK_UP:
+            describeObstacle(-1, 0);
             Up();
             actions++;
             break;
         case VK_RIGHT:
+            describeObstacle(0, 1);
             Right();
             actions++;
             break;
@@ -211,6 +220,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             if (energy >= 10) {
                 InsertGoldRight();
                 actions++;
+            } else {
+                wcscpy_s(gameMessage, _countof(gameMessage),
+                    L"Для создания золота нужно не менее 10 энергии.");
             }
             break;
         // 11.2.5
@@ -244,6 +256,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             actions++;
             break;
         }
+        calculateEnergy();
+        if (energy <= 0 && wParam != 'Y' && wParam != 'H')
+            wcscpy_s(gameMessage, _countof(gameMessage),
+                L"Энергия закончилась. Загрузите сохранение клавишей H.");
         InvalidateRect(hWnd, NULL, TRUE);
         break;
     case WM_DESTROY:

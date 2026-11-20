@@ -1,29 +1,26 @@
 ﻿#pragma once
 #include <wtypes.h>
 
-#define WIDTH 30
-#define HEIGHT 20
+#define WIDTH 60
+#define HEIGHT 40
 
 #define N 10
 #define M 15
-
-int map[N][M];
-int steps;
-int gold;
-int energy;
-int actions;
 
 extern int map[N][M];
 extern int steps;
 extern int gold;
 extern int energy;
 extern int actions;
+extern WCHAR gameMessage[160];
 
 void save();
 void load();
 
 void calculateEnergy();
 void drawMap(HDC hdc);
+void drawStats(HDC hdc);
+void describeObstacle(int di, int dj);
 
 void Left();
 void Right();
@@ -39,4 +36,3 @@ void DeleteWallsNearby();
 void DeleteWallsDist2();
 
 void MidasHand();
-void doMidasHand(int i, int j);
