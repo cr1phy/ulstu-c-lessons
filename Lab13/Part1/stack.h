@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#define STACK_TYPE char
+#define STACK_TYPE int
 
 struct Node {
 	STACK_TYPE data;

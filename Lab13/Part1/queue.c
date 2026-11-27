@@ -40,7 +40,7 @@ QUEUE_TYPE Dequeue(struct Queue* q) {
 	if (q->first == q->last)
 		return ' ';
 
-	char value = q->queue[q->first++];
+	QUEUE_TYPE value = q->queue[q->first++];
 	if (q->first == MAX_NUM)
 		q->first = 0;
 	return value;
