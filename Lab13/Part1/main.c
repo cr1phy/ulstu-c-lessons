@@ -52,7 +52,10 @@ void L1311_Parents() {
 	printf(">>> ");
 	while (fgets(prompt, sizeof prompt, stdin)) {
 		prompt[strcspn(prompt, "\n")] = '\0';
-		if (strcmp(prompt, "\0") == 0) continue;
+		if (strcmp(prompt, "\0") == 0) {
+			printf(">>> ");
+			continue;
+		}
 		if (strcmp(prompt, "exit") == 0) break;
 		printf(isPromptCorrect(prompt) ? "YES\n" : "NO\n");
 		printf(">>> ");
@@ -85,15 +88,24 @@ void Josephus(int n, int k) {
 	DestroyQueue(q);
 }
 
+static int readInt(int* value) {
+	int result = scanf_s("%d", value);
+	if (result == EOF)
+		return 0;
+	int ch;
+	while ((ch = getchar()) != '\n' && ch != EOF) {}
+	return result == 1;
+}
+
 void L1312_Josephus() {
 	int n, k;
 	printf("Сколько человек в пещере?\n>>> ");
-	if (scanf_s("%d", &n) != 1) {
+	if (!readInt(&n)) {
 		printf("Ожидалось целое число.\n");
 		return;
 	}
 	printf("Каждый какой должен выбыть?\n>>> ");
-	if (scanf_s("%d", &k) != 1) {
+	if (!readInt(&k)) {
 		printf("Ожидалось целое число.\n");
 		return;
 	}
@@ -104,17 +116,17 @@ void L1313_RotateK() {
 	int start, end, k;
 	
 	printf("Начало\n>>> ");
-	if (scanf_s("%d", &start) != 1) {
+	if (!readInt(&start)) {
 		printf("Ожидалось целое число.\n");
 		return;
 	}
 	printf("Конец\n>>> ");
-	if (scanf_s("%d", &end) != 1) {
+	if (!readInt(&end)) {
 		printf("Ожидалось целое число.\n");
 		return;
 	}
 	printf("Первые K элементов\n>>> ");
-	if (scanf_s("%d", &k) != 1) {
+	if (!readInt(&k)) {
 		printf("Ожидалось целое число.\n");
 		return;
 	}
@@ -151,13 +163,42 @@ void L1313_RotateK() {
 	DestroyQueue(q);
 } 
 
-int main() {
+int main(void) {
 	SetConsoleCP(1251);
 	SetConsoleOutputCP(1251);
 
-	L1311_Parents();
-	L1312_Josephus();
-	L1313_RotateK();
+	for (;;) {
+		int item;
+		printf("\n========== ЛР 13.1. Стек и очередь ==========\n");
+		printf("1: 13.1.1 - Проверка скобочной последовательности\n");
+		printf("2: 13.1.2 - Задача Иосифа Флавия\n");
+		printf("3: 13.1.3* - Разворот первых K элементов\n");
+		printf("0: Выход\n>>> ");
+
+		int result = scanf_s("%d", &item);
+		if (result == EOF)
+			break;
+
+		// Убираем остаток строки перед следующим вводом.
+		int ch;
+		while ((ch = getchar()) != '\n' && ch != EOF) {}
+
+		if (result != 1) {
+			printf("Ошибка ввода: требуется целое число.\n");
+			continue;
+		}
+
+		switch (item) {
+		case 0: return 0;
+		case 1:
+			printf("Введите скобочную последовательность (exit - назад в меню).\n");
+			L1311_Parents();
+			break;
+		case 2: L1312_Josephus(); break;
+		case 3: L1313_RotateK(); break;
+		default: printf("Неизвестная команда.\n"); break;
+		}
+	}
 
 	return 0;
 }
