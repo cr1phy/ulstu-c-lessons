@@ -179,7 +179,6 @@ int main(void) {
 		if (result == EOF)
 			break;
 
-		// Убираем остаток строки перед следующим вводом.
 		int ch;
 		while ((ch = getchar()) != '\n' && ch != EOF) {}
 
