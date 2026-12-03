@@ -24,7 +24,6 @@
     <ClCompile Include="DictList.c" />
     <ClCompile Include="DictSortedArray.c" />
     <ClCompile Include="DictTree.c" />
-    <ClCompile Include="main.c" />
     <ClCompile Include="TextProcessing.c" />
     <ClCompile Include="TextProcessingFile.c" />
   </ItemGroup>

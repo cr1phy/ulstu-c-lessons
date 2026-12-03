@@ -1,9 +1,12 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <string.h>
 #include <time.h>
+#include <Windows.h>
 #include <stdio.h>
 
 #include "Dict.h"
+
+#define MAX_LEN_PATH 1024
 
 int getNextDelim(FILE* fp, char token[]);
 int getNextWord(FILE* fp, char token[], int maxLen);
@@ -23,6 +26,10 @@ char filenameDict[] = "c:\\Temp\\FIST2024\\TextMarkup\\dict2.txt";
 char filenameIn[] = "c:\\Temp\\FIST2024\\TextMarkup\\Tolkien.txt";
 char filenameOut[] = "c:\\Temp\\FIST2024\\TextMarkup\\Tolkien_out.html";
 
+char* get_path(void) {
+	char current_path[MAX_LEN_PATH];
+	
+}
 
 void main() {
 	// сообщаем какие файлы обрабатываются
@@ -123,7 +130,7 @@ int TextProcessing(char* filenameIn, char* filenameOut) {
 			if (strcmp(token, "<") == 0) {
 				fprintf(fout, "&lt");
 			}
-			else 	if (strcmp(token, ">") == 0) {
+			else if (strcmp(token, ">") == 0) {
 				fprintf(fout, "&gt");
 			}
 			else {
