@@ -1,11 +1,4 @@
-﻿//
-// Сквозная задача: текст -> HTML, слова из словаря выделяются <b>жирным</b>.
-// Код из лекции; изменения:
-//   - словарь передаётся параметром (const DictOps* dict) вместо глобальных Insert/Member;
-//   - пути к файлам приходят параметрами, а не из захардкоженных c:\Temp\...;
-//   - main переехал в main.c, а замер времени — в функцию RunOne.
-//
-#define _CRT_SECURE_NO_WARNINGS
+﻿#define _CRT_SECURE_NO_WARNINGS
 #include <string.h>
 #include <ctype.h>
 #include <time.h>

@@ -5,12 +5,9 @@
 #include <string.h>
 #include "Dict.h"
 
-// В dict4*.txt 19733 слова — с прежними 10000 массив бы переполнился.
 #define MAX_WORDS 20000
 
-// Слова. static — чтобы не конфликтовать с таким же массивом в DictSortedArray.c
 static char words[MAX_WORDS][MAX_LEN_WORD + 1];
-// Количество слов в словаре
 static int numWords = 0;
 
 static void Create(const char* dictPath) {
@@ -18,7 +15,6 @@ static void Create(const char* dictPath) {
 	numWords = 0;
 }
 
-// Память статическая, освобождать нечего — просто «забываем» слова.
 static void Destroy(void) {
 	numWords = 0;
 }

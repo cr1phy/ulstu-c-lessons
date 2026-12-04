@@ -6,14 +6,6 @@
 #include <stdlib.h>
 #include "Dict.h"
 
-/*
-В лекции размер таблицы задаётся #define MAX_HASH, а для эксперимента
-его правят руками и пересобирают: 13267 -> 13 -> 1, потом меняют хэш-функцию.
-Чтобы раннер прогнал все варианты за один запуск, размер и хэш-функция
-стали переменными: их выставляет Create конкретного варианта (внизу файла).
-Insert / Member / Destroy у всех вариантов общие.
-*/
-
 struct Node {
 	char* word;
 	struct Node* next;
@@ -25,11 +17,6 @@ static struct Node** first = NULL;  // массив списков (цепоче
 static unsigned long tableSize = 0; // сколько ячеек в массиве (бывший MAX_HASH)
 static HashFunc hashFunc = NULL;    // какую хэш-функцию используем
 
-// ---------- Хэш-функции ----------
-
-// Из лекции: h = 31*h + код символа (полиномиальный хэш).
-// (unsigned char) — чтобы русские буквы (коды 128..255 в cp1251) не стали
-// отрицательными числами: char в MSVC знаковый.
 static unsigned long hashPoly31(const char* word) {
 	unsigned long h = 0;
 	for (int i = 0; word[i] != '\0'; i++)
@@ -38,8 +25,6 @@ static unsigned long hashPoly31(const char* word) {
 }
 
 // «Хэш 4» со слайда: учитывается только первая буква.
-// Все слова на 't' попадают в одну цепочку, на 'a' — в другую и т.д.
-// Используется максимум ~52 ячейки из 13267.
 static unsigned long hashFirstChar(const char* word) {
 	return (unsigned char)word[0];
 }
@@ -52,12 +37,10 @@ static unsigned long hashFnv1a(const char* word) {
 	for (int i = 0; word[i] != '\0'; i++) {
 		h ^= (unsigned char)word[i];
 		h *= 16777619UL;
-		h &= 0xFFFFFFFFUL;                // на Linux long 64-битный — держим 32 бита
+		//h &= 0xFFFFFFFFUL;
 	}
 	return h;
 }
-
-// ---------- Общие операции ----------
 
 static void createTable(unsigned long size, HashFunc func) {
 	tableSize = size;
@@ -96,7 +79,7 @@ static void Destroy(void) {
 		while (first[i] != NULL) {
 			struct Node* delNode = first[i];
 			first[i] = first[i]->next;
-			free(delNode->word);   // слово тоже выделялось через calloc — освобождаем
+			free(delNode->word);
 			free(delNode);
 		}
 	}
@@ -104,9 +87,6 @@ static void Destroy(void) {
 	first = NULL;
 }
 
-// ---------- Варианты для отчёта ----------
-// Указатель на функцию в структуре не может «запомнить» параметры,
-// поэтому на каждый вариант — своя маленькая Create.
 
 static void CreateBase(const char* p)      { (void)p; createTable(13267, hashPoly31); }
 static void Create13(const char* p)        { (void)p; createTable(13, hashPoly31); }

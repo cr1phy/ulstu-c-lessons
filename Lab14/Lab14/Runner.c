@@ -18,7 +18,7 @@
 //   - clock() считает время от старта процесса, в новом процессе отсчёт честный;
 //   - каждый замер начинается с «чистой» памяти, прошлые замеры на него не влияют;
 //   - если какая-то реализация упадёт, упадёт только один замер, а не весь прогон.
-//
+
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,19 +26,12 @@
 #include <ctype.h>
 #include <time.h>
 
-#ifdef _WIN32
 #include <windows.h>
-#include <direct.h>          // _getcwd, _mkdir
+#include <direct.h>
 #define popen  _popen
 #define pclose _pclose
 #define getcwd _getcwd
 #define PATH_SEP "\\"
-#else
-#include <dirent.h>          // opendir/readdir — список файлов в папке
-#include <sys/stat.h>        // stat, mkdir
-#include <unistd.h>          // getcwd, readlink
-#define PATH_SEP "/"
-#endif
 
 #include "Dict.h"
 #include "Runner.h"
@@ -63,9 +56,6 @@ typedef struct {
 	long size;               // размер в байтах
 } FileInfo;
 
-// ---------- Мелкие помощники ----------
-
-// Сравнение начала/конца строки без учёта регистра (в Windows Dict0.TXT == dict0.txt)
 static int startsWithI(const char* s, const char* prefix) {
 	while (*prefix) {
 		if (tolower((unsigned char)*s) != tolower((unsigned char)*prefix))
@@ -100,13 +90,7 @@ static void fmtCell(char* buf, size_t bufSize, double x) {
 		fmtNum(buf, bufSize, x);
 }
 
-// ---------- Список файлов в папке ----------
-// Добавляет в files[] все файлы из папки dir, имя которых начинается с prefix
-// и заканчивается на suffix. Возвращает новое количество файлов.
-// Для Windows и Linux/macOS API разные, поэтому две версии.
-static int listFiles(const char* dir, const char* prefix, const char* suffix,
-	FileInfo files[], int count) {
-#ifdef _WIN32
+static int listFiles(const char* dir, const char* prefix, const char* suffix, FileInfo files[], int count) {
 	char pattern[MAX_PATH_LEN];
 	snprintf(pattern, sizeof(pattern), "%s" PATH_SEP "*", dir);
 
@@ -127,32 +111,8 @@ static int listFiles(const char* dir, const char* prefix, const char* suffix,
 		f->size = (long)fd.nFileSizeLow;
 	} while (FindNextFileA(h, &fd));           // следующий файл
 	FindClose(h);
-#else
-	DIR* d = opendir(dir);
-	if (d == NULL)
-		return count;
-	struct dirent* e;
-	while ((e = readdir(d)) != NULL) {
-		if (!startsWithI(e->d_name, prefix) || !endsWithI(e->d_name, suffix))
-			continue;
-		char path[MAX_PATH_LEN];
-		snprintf(path, sizeof(path), "%s" PATH_SEP "%s", dir, e->d_name);
-		struct stat st;
-		if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
-			continue;                          // не обычный файл — пропускаем
-		if (count >= MAX_FILES)
-			break;
-		FileInfo* f = &files[count++];
-		snprintf(f->path, sizeof(f->path), "%s", path);
-		snprintf(f->name, sizeof(f->name), "%s", e->d_name);
-		f->size = (long)st.st_size;
-	}
-	closedir(d);
-#endif
 	return count;
 }
-
-// ---------- Сортировки (для qsort) ----------
 
 // Словари — в порядке столбцов отчёта: dict0..dict3, потом dict0a..dict3a, потом dict0b..dict3b.
 // Ключ: сначала хвост после номера ("", "a", "b"), потом сам номер.
@@ -188,20 +148,10 @@ static int compareTexts(const void* a, const void* b) {
 	return (x->size > y->size) - (x->size < y->size);
 }
 
-// ---------- Запуск одного замера ----------
-
 // Путь к самому себе, чтобы запускать себя же.
 static void getSelfPath(const char* argv0, char* buf, size_t bufSize) {
-#ifdef _WIN32
 	(void)argv0;
 	GetModuleFileNameA(NULL, buf, (DWORD)bufSize);  // полный путь к Lab14.exe
-#else
-	ssize_t n = readlink("/proc/self/exe", buf, bufSize - 1);  // Linux
-	if (n > 0)
-		buf[n] = '\0';
-	else
-		snprintf(buf, bufSize, "%s", argv0);         // macOS: как запустили
-#endif
 }
 
 /* Запускает «self имя_реализации словарь текст out.html» и ждёт окончания.
@@ -209,16 +159,12 @@ static void getSelfPath(const char* argv0, char* buf, size_t bufSize) {
 static int runOnce(const char* self, const DictOps* dict,
 	const char* dictPath, const char* textPath, const char* outPath, double res[4]) {
 	char cmd[4 * MAX_PATH_LEN + 64];
-#ifdef _WIN32
+
 	// _popen отдаёт строку в cmd.exe. Если команда начинается с кавычки,
 	// cmd срезает первую и последнюю кавычку строки — поэтому вся команда
 	// оборачивается ещё в одну пару кавычек.
 	snprintf(cmd, sizeof(cmd), "\"\"%s\" %s \"%s\" \"%s\" \"%s\"\"",
 		self, dict->name, dictPath, textPath, outPath);
-#else
-	snprintf(cmd, sizeof(cmd), "\"%s\" %s \"%s\" \"%s\" \"%s\"",
-		self, dict->name, dictPath, textPath, outPath);
-#endif
 
 	fflush(stdout);                 // чтобы наш вывод не перемешался с выводом ребёнка
 	FILE* pipe = popen(cmd, "r");   // запустить процесс и читать его stdout как файл
@@ -236,8 +182,6 @@ static int runOnce(const char* self, const DictOps* dict,
 	int exitCode = pclose(pipe);    // дождаться завершения и получить код возврата
 	return found && exitCode == 0;
 }
-
-// ---------- Главная функция раннера ----------
 
 // Ширина столбца в таблице (символов). Самое длинное имя — "dict0a.txt" (10).
 #define COL_WIDTH 12
@@ -309,11 +253,7 @@ int RunAll(const char* argv0, const DictOps* only) {
 	getSelfPath(argv0, self, sizeof(self));
 
 	// Папка для HTML-результатов. Ошибку «уже существует» игнорируем.
-#ifdef _WIN32
 	_mkdir("Out");
-#else
-	mkdir("Out", 0755);
-#endif
 
 	printf("Время в секундах: минимум из %d запусков (замеры дольше %.0f с - один запуск).\n",
 		REPEATS, SLOW_RUN);
@@ -345,9 +285,6 @@ int RunAll(const char* argv0, const DictOps* only) {
 					continue;
 				}
 
-				// 3. До REPEATS повторов, запоминаем самый быстрый.
-				// Если замер идёт дольше SLOW_RUN секунд, не повторяем: шум ОС
-				// там — доли процента, а лишняя минута на каждый повтор — это часы.
 				double best[4] = { 0 };
 				int okCount = 0;
 				for (int r = 0; r < REPEATS; r++) {
@@ -377,8 +314,6 @@ int RunAll(const char* argv0, const DictOps* only) {
 			}
 		}
 
-		// 4. Реализация готова — сразу печатаем её таблицу,
-		// не дожидаясь остальных (полный прогон идёт ~20 минут).
 		fprintf(stderr, "\n");
 		printTable(dict, total, texts, nTexts, dicts, nDicts);
 	}
