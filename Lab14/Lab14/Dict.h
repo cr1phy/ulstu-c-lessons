@@ -53,6 +53,8 @@ extern const DictOps DictHash13;        //    Хэш 2: 13 ячеек
 extern const DictOps DictHash1;         //    Хэш 3: 1 ячейка
 extern const DictOps DictHashFirstChar; //    Хэш 4: хэш = первая буква
 extern const DictOps DictHashFnv;       //    12*: своя хэш-функция (FNV-1a)
+extern const DictOps DictHashOpen;      //    ***: открытая адресация, 40009 ячеек
+extern const DictOps DictHashOpen20k;   //    ***: открытая адресация, 20011 ячеек
 extern const DictOps DictArray;         // 4. Неотсортированный массив (DictArray.c)
 extern const DictOps DictSortedArray;   // 5. Отсортированный массив  (DictSortedArray.c)
 

@@ -29,6 +29,8 @@ const DictOps* const ALL_DICTS[] = {
 	&DictHash1,
 	&DictHashFirstChar,
 	&DictHashFnv,
+	&DictHashOpen,
+	&DictHashOpen20k,
 };
 const int ALL_DICTS_COUNT = sizeof(ALL_DICTS) / sizeof(ALL_DICTS[0]);
 
