@@ -1,75 +1,87 @@
-﻿#define _CRT_SECURE_NO_WARNINGS
-#include "Dict.h"
-#include <stdlib.h>
+﻿//
+// Реализация 2. Словарь на двоичном дереве поиска
+//
+#define _CRT_SECURE_NO_WARNINGS
 #include <string.h>
+#include <stdlib.h>
+#include "Dict.h"
 
 struct NodeTree {
 	char* word;
-	struct NodeTree* left;
-	struct NodeTree* right;
+	struct NodeTree* left;   // слова, которые МЕНЬШЕ word
+	struct NodeTree* right;  // слова, которые БОЛЬШЕ word
 };
 
-struct NodeTree* root = NULL;
+static struct NodeTree* root = NULL;
 
-// 1) нода пустая, то O(1) - добавление в в корень
-struct NodeTree* addElement(struct NodeTree* tree, char* word) {
-	int cond;
-
-	if (tree == NULL) {
-		struct NodeTree* node = (struct NodeTree*)malloc(sizeof(struct NodeTree));
-		if (!node)
-			return;
-		node->left = node->right = NULL;
-		node->word = (char*)calloc(strlen(word) + 1, sizeof(char));
-		strcpy(node->word, word);
-	}
-	else if (cond = (strcmp(tree->word, word) == 0)) {
-
-	}
-	else if (cond < 0) {
-		tree->left = addElement(tree->left, word);
-	}
-	else {
-		tree->right = addElement(tree->right, word);
-	}
-
-	return tree;
-}
-
-void clearTree(struct NodeTree* tree) {
-	if (tree != NULL) {
-		clearTree(tree->left);
-		clearTree(tree->right);
-		free(tree->word);
-		free(tree);
-	}
-}
-
-int containsElement(struct NodeTree* tree, char* word) {
-	int cond;
-	if (!tree)
-		return 0;
-	else if (cond = (strcmp(tree->word, word) == 0))
-		return 1;
-	else if (cond < 0)
-		return containsElement(tree->left, word);
-	else
-		return containsElement(tree->right, word);
-}
-
-void Insert(char* word) {
-	root = addElement(root, word);
-}
-
-int Member(char* word) {
-	return containsElement(root, word);
-}
-
-void Create() {
+static void Create(const char* dictPath) {
+	(void)dictPath;
 	root = NULL;
 }
 
-void Destroy() {
-	clearTree(root);
+static struct NodeTree* newNode(char* word) {
+	struct NodeTree* node = (struct NodeTree*)malloc(sizeof(struct NodeTree));
+	if (!node)
+		return NULL;
+	node->left = node->right = NULL;
+	node->word = (char*)calloc(strlen(word) + 1, sizeof(char));
+	strcpy(node->word, word);
+	return node;
+}
+
+// O(высота дерева): в среднем O(log N), на отсортированном входе O(N).
+static void Insert(char* word) {
+	// link — АДРЕС того указателя, в который надо записать новый узел.
+	// Сначала это &root; потом &узел->left или &узел->right.
+	// Так не нужно отдельно разбирать случай «дерево пустое».
+	struct NodeTree** link = &root;
+
+	while (*link != NULL) {
+		int cmp = strcmp(word, (*link)->word);
+		if (cmp == 0)
+			return;                       // слово уже есть — множество не меняется
+		else if (cmp < 0)
+			link = &(*link)->left;        // word меньше — идём влево
+		else
+			link = &(*link)->right;       // word больше — идём вправо
+	}
+	*link = newNode(word);                // нашли пустое место — подвешиваем узел
+}
+
+// O(высота дерева)
+static int Member(char* word) {
+	struct NodeTree* p = root;
+	while (p != NULL) {
+		int cmp = strcmp(word, p->word);
+		if (cmp == 0)
+			return 1;
+		p = (cmp < 0) ? p->left : p->right;
+	}
+	return 0;
+}
+
+// Удаление всех узлов без рекурсии, O(N).
+// Пока у текущего узла есть левый сын — «поворачиваем» дерево вправо
+// (левый сын поднимается наверх). Когда левого сына нет — узел можно удалить
+// и перейти к правому. Каждый поворот уменьшает число левых связей,
+// поэтому всего действий ~2N.
+static void Destroy(void) {
+	struct NodeTree* p = root;
+	while (p != NULL) {
+		if (p->left != NULL) {
+			struct NodeTree* l = p->left;
+			p->left = l->right;   // правое поддерево l становится левым у p
+			l->right = p;         // p становится правым сыном l
+			p = l;                // теперь «верхушка» — l
+		}
+		else {
+			struct NodeTree* next = p->right;
+			free(p->word);
+			free(p);
+			p = next;
+		}
+	}
 	root = NULL;
 }
+
+const DictOps DictTree = { "tree", "Дерево", 1, Create, Insert, Member, Destroy };
