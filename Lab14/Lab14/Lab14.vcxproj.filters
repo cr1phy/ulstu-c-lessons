@@ -18,6 +18,21 @@
     <ClCompile Include="main.c">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
+    <ClCompile Include="Runner.c">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="TextProcessing.c">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="DictFile.c">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="DictArray.c">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="DictSortedArray.c">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
     <ClCompile Include="DictList.c">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
@@ -27,21 +42,15 @@
     <ClCompile Include="DictHash.c">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
-    <ClCompile Include="TextProcessingFile.c">
-      <Filter>Исходные файлы</Filter>
-    </ClCompile>
-    <ClCompile Include="DictArray.c">
-      <Filter>Исходные файлы</Filter>
-    </ClCompile>
-    <ClCompile Include="DictSortedArray.c">
-      <Filter>Исходные файлы</Filter>
-    </ClCompile>
-    <ClCompile Include="TextProcessing.c">
-      <Filter>Исходные файлы</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Dict.h">
+      <Filter>Файлы заголовков</Filter>
+    </ClInclude>
+    <ClInclude Include="TextProcessing.h">
+      <Filter>Файлы заголовков</Filter>
+    </ClInclude>
+    <ClInclude Include="Runner.h">
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
   </ItemGroup>

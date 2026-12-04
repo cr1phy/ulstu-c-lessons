@@ -1,137 +1,77 @@
+п»ї//
+// РЎРєРІРѕР·РЅР°СЏ Р·Р°РґР°С‡Р°: С‚РµРєСЃС‚ -> HTML, СЃР»РѕРІР° РёР· СЃР»РѕРІР°СЂСЏ РІС‹РґРµР»СЏСЋС‚СЃСЏ <b>Р¶РёСЂРЅС‹Рј</b>.
+// РљРѕРґ РёР· Р»РµРєС†РёРё; РёР·РјРµРЅРµРЅРёСЏ:
+//   - СЃР»РѕРІР°СЂСЊ РїРµСЂРµРґР°С‘С‚СЃСЏ РїР°СЂР°РјРµС‚СЂРѕРј (const DictOps* dict) РІРјРµСЃС‚Рѕ РіР»РѕР±Р°Р»СЊРЅС‹С… Insert/Member;
+//   - РїСѓС‚Рё Рє С„Р°Р№Р»Р°Рј РїСЂРёС…РѕРґСЏС‚ РїР°СЂР°РјРµС‚СЂР°РјРё, Р° РЅРµ РёР· Р·Р°С…Р°СЂРґРєРѕР¶РµРЅРЅС‹С… c:\Temp\...;
+//   - main РїРµСЂРµРµС…Р°Р» РІ main.c, Р° Р·Р°РјРµСЂ РІСЂРµРјРµРЅРё вЂ” РІ С„СѓРЅРєС†РёСЋ RunOne.
+//
 #define _CRT_SECURE_NO_WARNINGS
 #include <string.h>
+#include <ctype.h>
 #include <time.h>
-#include <Windows.h>
 #include <stdio.h>
 
 #include "Dict.h"
+#include "TextProcessing.h"
 
-#define MAX_LEN_PATH 1024
+static int isalpha_my(unsigned char ch);
 
-int getNextDelim(FILE* fp, char token[]);
-int getNextWord(FILE* fp, char token[], int maxLen);
-
-int LoadDictionary(char* filename);
-int TextProcessing(char* filenameIn, char* filenameOut);
-
-
-char filenameDict[] = "c:\\Temp\\FIST2024\\TextMarkup\\dict2.txt";
-//char filenameIn[] = "c:\\Temp\\FIST2024\\TextMarkup\\text1_out.html";
-//char filenameOut[] = "c:\\Temp\\FIST2024\\TextMarkup\\text1_out_out.html";
-//char filenameIn[] = "c:\\Temp\\FIST2024\\TextMarkup\\text1.txt";
-//char filenameOut[] = "c:\\Temp\\FIST2024\\TextMarkup\\text1_out.html";
-
-//char filenameIn[] = "c:\\Temp\\FIST2024\\TextMarkup\\Alice.txt";
-//char filenameOut[] = "c:\\Temp\\FIST2024\\TextMarkup\\Alice_out.html";
-char filenameIn[] = "c:\\Temp\\FIST2024\\TextMarkup\\Tolkien.txt";
-char filenameOut[] = "c:\\Temp\\FIST2024\\TextMarkup\\Tolkien_out.html";
-
-char* get_path(void) {
-	char current_path[MAX_LEN_PATH];
-	
-}
-
-void main() {
-	// сообщаем какие файлы обрабатываются
-	printf("HTML file %s\nis created from text file %s\nwith highlighting words from %s\ndictionary\n\n\n",
-		filenameOut, filenameIn, filenameDict);
-
-	// t0 - сколько прошло времени от старта программы до момента входа в функцию main()
-	long t0 = clock();
-	printf("t0 = %.3f sec \n", t0 / (float)CLOCKS_PER_SEC);
-
-	LoadDictionary(filenameDict);
-
-	// t1 - сколько прошло времени от старта программы до окончания загрузки словаря
-	int t1 = clock();
-	printf("t1 = %.3f sec \n", t1 / (float)CLOCKS_PER_SEC);
-
-	TextProcessing(filenameIn, filenameOut);
-
-	// t2 - сколько прошло времени от старта программы до окончания конвертации текста
-	long t2 = clock();
-	printf("t2 = %.3f sec \n", t2 / (float)CLOCKS_PER_SEC);
-
-	Destroy();
-
-	// t3 - сколько прошло времени от окончания конвертации текста до окончания уничтожения словаря 
-	long t3 = clock();
-
-	printf("t3 = %.3f sec \n", t3 / (float)CLOCKS_PER_SEC);
-	printf("t1 - t0 = %.3f sec (Run time of dictionary loading)\n", (t1 - t0) / (float)CLOCKS_PER_SEC);
-	printf("t2 - t1 = %.3f sec (Run time of HTML generating)\n", (t2 - t1) / (float)CLOCKS_PER_SEC);
-	printf("t3 - t2 = %.3f sec (Run time of dictionary destroying )\n", (t3 - t1) / (float)CLOCKS_PER_SEC);
-}
-
-
-int LoadDictionary(char* filename) {
-	// открыть файл
+// Р—Р°РіСЂСѓР·РєР° СЃР»РѕРІР°СЂСЏ РІ РїР°РјСЏС‚СЊ: С‡РёС‚Р°РµРј СЃР»РѕРІР° РёР· С„Р°Р№Р»Р° Рё РєР°Р¶РґРѕРµ РІСЃС‚Р°РІР»СЏРµРј.
+static int LoadDictionary(const DictOps* dict, const char* filename) {
 	FILE* fin = fopen(filename, "rt");
 	if (fin == NULL) {
-		// если файл не смогли открыть - сообщаем об этом
 		printf("File %s doesn't opened!\n", filename);
 		return 0;
 	}
 
-	Create();
 	char token[MAX_LEN_WORD];
 
-	// пока не конец файла
+	// РїРѕРєР° РЅРµ РєРѕРЅРµС† С„Р°Р№Р»Р°
 	while (!feof(fin)) {
-		// пока есть разделитель - берем его
+		// РїРѕРєР° РµСЃС‚СЊ СЂР°Р·РґРµР»РёС‚РµР»СЊ - Р±РµСЂРµРј РµРіРѕ (Рё РІС‹Р±СЂР°СЃС‹РІР°РµРј)
 		while (getNextDelim(fin, token)) {
 		}
-		// если есть слово - берем его
+		// РµСЃР»Рё РµСЃС‚СЊ СЃР»РѕРІРѕ - РґРѕР±Р°РІР»СЏРµРј РІ СЃР»РѕРІР°СЂСЊ
 		if (getNextWord(fin, token, MAX_LEN_WORD)) {
-			Insert(token);
+			dict->Insert(token);
 		}
 	}
-	// Закрываем файл с текстом
 	fclose(fin);
 	return 1;
 }
 
-
-
-int TextProcessing(char* filenameIn, char* filenameOut) {
-	// открыть файл входной
+static int TextProcessing(const DictOps* dict, const char* filenameIn, const char* filenameOut) {
 	FILE* fin = fopen(filenameIn, "rt");
 	if (fin == NULL) {
-		// если файл не смогли открыть - сообщаем об этом
 		printf("File %s doesn't opened!\n", filenameIn);
 		return 0;
 	}
 
-	// открыть файл выходной
 	FILE* fout = fopen(filenameOut, "wt");
 	if (fout == NULL) {
-		// если файл не смогли открыть - сообщаем об этом
 		printf("File %s doesn't opened!\n", filenameOut);
-		// и закрываем входной файл
 		fclose(fin);
 		return 0;
 	}
 
-	// Выводим в выходной файл заголовок HTML документа
+	// Р—Р°РіРѕР»РѕРІРѕРє HTML РґРѕРєСѓРјРµРЅС‚Р°
 	fprintf(fout, "<!DOCTYPE html>");
 	fprintf(fout, "<html>");
 	fprintf(fout, "<head>");
-	fprintf(fout, "<meta http - equiv = \"Content-Type\" content = \"text/html; charset=utf-8\" />");
+	fprintf(fout, "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=windows-1251\" />");
 	fprintf(fout, "<title>HTML Document</title>");
 	fprintf(fout, "</head>");
 	fprintf(fout, "<body>");
 	char token[MAX_LEN_WORD];
 
-	// пока не конец файла
 	while (!feof(fin)) {
-		// пока есть разделитель - берем его
+		// РІС‹РІРѕРґРёРј РІСЃРµ СЂР°Р·РґРµР»РёС‚РµР»Рё, СЌРєСЂР°РЅРёСЂСѓСЏ < Рё >
 		while (getNextDelim(fin, token)) {
-			// выводим разделитель 
 			if (strcmp(token, "<") == 0) {
-				fprintf(fout, "&lt");
+				fprintf(fout, "&lt;");
 			}
 			else if (strcmp(token, ">") == 0) {
-				fprintf(fout, "&gt");
+				fprintf(fout, "&gt;");
 			}
 			else {
 				if (strcmp(token, "\n") == 0) {
@@ -140,10 +80,9 @@ int TextProcessing(char* filenameIn, char* filenameOut) {
 				fprintf(fout, "%s", token);
 			}
 		}
-		// если есть слово - берем его
+		// РµСЃР»Рё РµСЃС‚СЊ СЃР»РѕРІРѕ вЂ” РІС‹РІРѕРґРёРј, РІС‹РґРµР»СЏСЏ Р¶РёСЂРЅС‹Рј, РµСЃР»Рё РѕРЅРѕ РµСЃС‚СЊ РІ СЃР»РѕРІР°СЂРµ
 		if (getNextWord(fin, token, MAX_LEN_WORD)) {
-			// Если слово есть в Словаре – то выделяем его
-			if (Member(token)) {
+			if (dict->Member(token)) {
 				fprintf(fout, "<b>%s</b>", token);
 			}
 			else {
@@ -152,23 +91,64 @@ int TextProcessing(char* filenameIn, char* filenameOut) {
 		}
 	}
 
-	// выводит в HTML завершающие теги документа HTML
 	fprintf(fout, "</body>");
 	fprintf(fout, "</html>");
-	// закрываем входной и выходной файла
 	fclose(fin);
 	fclose(fout);
-
 	return 1;
 }
 
-int isalpha_my(unsigned char ch);
+int RunOne(const DictOps* dict, const char* dictPath, const char* textPath, const char* outPath) {
+	printf("HTML file %s\nis created from text file %s\nwith highlighting words from %s\n"
+		"dictionary implementation: %s\n\n", outPath, textPath, dictPath, dict->name);
 
-// Возвращает 1 - если  из файла прочитан разделитель.
-// В этом случае в token возвращается строка, содержащая 
-// этот разделитель.
-// Если в файле был не разделитель - возвращает 0.
-// В этом случае состояние token неопределено.
+	// clock() вЂ” РІСЂРµРјСЏ РѕС‚ СЃС‚Р°СЂС‚Р° РџР РћР¦Р•РЎРЎРђ. РџРѕСЌС‚РѕРјСѓ СЂР°РЅРЅРµСЂ Р·Р°РїСѓСЃРєР°РµС‚ РєР°Р¶РґС‹Р№ Р·Р°РјРµСЂ
+	// РѕС‚РґРµР»СЊРЅС‹Рј РїСЂРѕС†РµСЃСЃРѕРј: РёРЅР°С‡Рµ clock() РєРѕРїРёР»СЃСЏ Р±С‹ РѕС‚ Р·Р°РјРµСЂР° Рє Р·Р°РјРµСЂСѓ.
+	// t0 - СЃРєРѕР»СЊРєРѕ РїСЂРѕС€Р»Рѕ РѕС‚ СЃС‚Р°СЂС‚Р° РїСЂРѕРіСЂР°РјРјС‹ РґРѕ СЌС‚РѕРіРѕ РјРµСЃС‚Р°
+	clock_t t0 = clock();
+	printf("t0 = %.3f sec \n", t0 / (double)CLOCKS_PER_SEC);
+
+	dict->Create(dictPath);
+	if (dict->loadsIntoMemory) {
+		if (!LoadDictionary(dict, dictPath))
+			return 0;
+	}
+
+	// t1 - РѕРєРѕРЅС‡Р°РЅРёРµ Р·Р°РіСЂСѓР·РєРё СЃР»РѕРІР°СЂСЏ
+	clock_t t1 = clock();
+	printf("t1 = %.3f sec \n", t1 / (double)CLOCKS_PER_SEC);
+
+	if (!TextProcessing(dict, textPath, outPath)) {
+		dict->Destroy();
+		return 0;
+	}
+
+	// t2 - РѕРєРѕРЅС‡Р°РЅРёРµ РєРѕРЅРІРµСЂС‚Р°С†РёРё С‚РµРєСЃС‚Р°
+	clock_t t2 = clock();
+	printf("t2 = %.3f sec \n", t2 / (double)CLOCKS_PER_SEC);
+
+	dict->Destroy();
+
+	// t3 - РѕРєРѕРЅС‡Р°РЅРёРµ СѓРЅРёС‡С‚РѕР¶РµРЅРёСЏ СЃР»РѕРІР°СЂСЏ
+	clock_t t3 = clock();
+	printf("t3 = %.3f sec \n", t3 / (double)CLOCKS_PER_SEC);
+
+	double load    = (t1 - t0) / (double)CLOCKS_PER_SEC;
+	double html    = (t2 - t1) / (double)CLOCKS_PER_SEC;
+	double destroy = (t3 - t2) / (double)CLOCKS_PER_SEC; // РІ РёСЃС…РѕРґРЅРёРєРµ С‚СѓС‚ РїРѕ РѕС€РёР±РєРµ Р±С‹Р»Рѕ t3 - t1
+	double total   = (t3 - t0) / (double)CLOCKS_PER_SEC;
+
+	printf("t1 - t0 = %.3f sec (Run time of dictionary loading)\n", load);
+	printf("t2 - t1 = %.3f sec (Run time of HTML generating)\n", html);
+	printf("t3 - t2 = %.3f sec (Run time of dictionary destroying)\n", destroy);
+
+	// РњР°С€РёРЅРѕС‡РёС‚Р°РµРјР°СЏ СЃС‚СЂРѕРєР° РґР»СЏ СЂР°РЅРЅРµСЂР°. РўРѕС‡РєР° СЃ Р·Р°РїСЏС‚РѕР№ вЂ” СЂР°Р·РґРµР»РёС‚РµР»СЊ.
+	printf("RESULT;%.3f;%.3f;%.3f;%.3f\n", load, html, destroy, total);
+	return 1;
+}
+
+// Р’РѕР·РІСЂР°С‰Р°РµС‚ 1 - РµСЃР»Рё РёР· С„Р°Р№Р»Р° РїСЂРѕС‡РёС‚Р°РЅ СЂР°Р·РґРµР»РёС‚РµР»СЊ (РѕРЅ РєР»Р°РґС‘С‚СЃСЏ РІ token).
+// Р•СЃР»Рё РІ С„Р°Р№Р»Рµ Р±С‹Р» РЅРµ СЂР°Р·РґРµР»РёС‚РµР»СЊ - РІРѕР·РІСЂР°С‰Р°РµС‚ 0.
 int getNextDelim(FILE* fp, char token[])
 {
 	int ch = getc(fp);
@@ -184,12 +164,8 @@ int getNextDelim(FILE* fp, char token[])
 	return 1;
 }
 
-
-// Возвращает 1 - если  из файла прочитано слово.
-// В этом случае в token возвращается строка, содержащая 
-// это слово. Гарантируется что слово не болеее maxLen символов.
-// Если в файле не было буквы - возвращает 0.
-// В этом случае token содержит пустую строку.
+// Р’РѕР·РІСЂР°С‰Р°РµС‚ 1 - РµСЃР»Рё РёР· С„Р°Р№Р»Р° РїСЂРѕС‡РёС‚Р°РЅРѕ СЃР»РѕРІРѕ (РєР»Р°РґС‘С‚СЃСЏ РІ token,
+// РіР°СЂР°РЅС‚РёСЂСѓРµС‚СЃСЏ РґР»РёРЅР° РЅРµ Р±РѕР»РµРµ maxLen-1 СЃРёРјРІРѕР»РѕРІ). Р•СЃР»Рё Р±СѓРєРІ РЅРµ Р±С‹Р»Рѕ - 0.
 int getNextWord(FILE* fp, char token[], int maxLen)
 {
 	int i = 0;
@@ -207,27 +183,16 @@ int getNextWord(FILE* fp, char token[], int maxLen)
 	return 1;
 }
 
-
-// Возвращает 0 - если ch - не буква.
-// Возвращает 1 - если ch - буква.
-// Корректно работает для латинских букв (с кодами < 128)
-// И для русских букв из кодировки ANSI
-int isalpha_my(unsigned char ch) {
+// 1 - РµСЃР»Рё ch Р±СѓРєРІР°. Р›Р°С‚РёРЅСЃРєРёРµ Р±СѓРєРІС‹ (РєРѕРґС‹ < 128) Рё СЂСѓСЃСЃРєРёРµ РІ РєРѕРґРёСЂРѕРІРєРµ ANSI (cp1251).
+static int isalpha_my(unsigned char ch) {
 	if (isalpha(ch))
 		return 1;
 
-	// ANSI кодировка!!!
+	// ANSI РєРѕРґРёСЂРѕРІРєР°: Рђ..РЇ = 192..223, Р°..СЏ = 224..255
 	if (ch >= 192 && ch <= 223)
 		return 1;
 	if (ch >= 224 && ch <= 255)
 		return 1;
-
-	/*
-		if (ch >= 'А' && ch <= 'Я') return 1;
-		if (ch >= 'а' && ch <= 'п') return 1;
-		if (ch >= 'р' && ch <= 'я')return 1;
-		if (ch == 'ё' ) return 1;
-		if (ch == 'Ё') return 1;*/
 
 	return 0;
 }
